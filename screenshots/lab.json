@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/lab?case=rag",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Fathom",
+      "hasCanvas": false,
+      "bodyTextLen": 1819,
+      "bodyTextHash": "2ee9178afc40a73334f2f7c4c98d0cecfb4a048975eccc575b895517594ab511",
+      "bodyTextPrefix": "Fathom Retrieval · We'll just RAG it BriefShareNew Prepared case",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/lab.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Fathom",
+      "hasCanvas": false,
+      "bodyTextLen": 430,
+      "bodyTextHash": "c055a6f85f6e4f7c89447480893cebae922ff043606c510b2909d444f286117f",
+      "bodyTextPrefix": "RETRIEVAL · WE'LL JUST RAG IT New KEYSTONE kNN retrieves the rig",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/lab-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/lab.json"
+}

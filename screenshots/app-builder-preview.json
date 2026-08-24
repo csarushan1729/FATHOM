@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Fathom",
+      "hasCanvas": false,
+      "bodyTextLen": 2393,
+      "bodyTextHash": "c984c84e28b1bfae193ef68801905b5b05ed7d80f235820cc5c245bf4ff466d2",
+      "bodyTextPrefix": "Fathom Cases Method Analyze STRUCTURAL ANALYSIS Find the assumpt",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Fathom",
+      "hasCanvas": false,
+      "bodyTextLen": 2371,
+      "bodyTextHash": "5613268bae3602204186a22bbff5464d5fdf864c1a0cdd4b75d31f3f9b9bcbb7",
+      "bodyTextPrefix": "Fathom Method Analyze STRUCTURAL ANALYSIS Find the assumption th",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}

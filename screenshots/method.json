@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/method",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Fathom",
+      "hasCanvas": false,
+      "bodyTextLen": 1989,
+      "bodyTextHash": "81563dea45f88b21117ec4d80bb8ff83eaf6cc683e7ed4e0671755243e7d4e54",
+      "bodyTextPrefix": "Fathom Cases Method Analyze METHOD Fluency is not structure. A p",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/method.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Fathom",
+      "hasCanvas": false,
+      "bodyTextLen": 1983,
+      "bodyTextHash": "072eee1925b24f104f61bb7221eb20e832806acce8e0669638309de6289e894c",
+      "bodyTextPrefix": "Fathom Method Analyze METHOD Fluency is not structure. A plan ca",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/method-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/method.json"
+}
