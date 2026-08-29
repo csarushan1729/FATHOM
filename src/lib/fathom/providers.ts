@@ -20,7 +20,7 @@ export const PROVIDERS: Record<ProviderId, Provider> = {
     docs: "https://console.groq.com/keys",
     docsLabel: "console.groq.com/keys",
     baseUrl: "https://api.groq.com/openai/v1",
-    model: "llama-3.3-70b-versatile",
+    model: "openai/gpt-oss-20b",
     free: true,
   },
   openrouter: {
