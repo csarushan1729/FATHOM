@@ -22,7 +22,8 @@ Read [the method](./src/routes/method.tsx) in the product: fluency is not struct
 ## Stack
 
 - TanStack Start, React 19, Tailwind v4
-- Grok (`grok-4.5`) for live decompose / stress / what-if
+- Bring-your-own-key for live decompose / stress / what-if (Groq, OpenRouter, Gemini, OpenAI, xAI). Keys stay in the browser.
+- Optional hosted `XAI_API_KEY` as a fallback
 - Postgres (Neon in production, PGLite in preview) for immutable share traces
 - No accounts. Traces are unowned share links.
 
@@ -33,7 +34,7 @@ npm install
 npm run dev
 ```
 
-Live analysis needs `XAI_API_KEY` in the server environment. Prepared cases work without it.
+Live analysis uses **your** key (Groq free tier recommended). Prepared cases work with no key. Optional `XAI_API_KEY` on the server is a hosted fallback only.
 
 ```bash
 npm run build
@@ -50,13 +51,15 @@ This app is built for Vercel (Nitro `vercel` preset).
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `XAI_API_KEY` | For live decompose / stress / what-if | [xAI API](https://docs.x.ai) key |
 | `DATABASE_URL` | For share links | Neon (or any Postgres) connection string |
+| `XAI_API_KEY` | Optional | Hosted fallback if a visitor does not paste their own key |
+
+Visitors can paste a **free Groq key** in the lab ([console.groq.com/keys](https://console.groq.com/keys) — no card). The key never hits the database.
 
 4. Apply `migrations/0002_traces.sql` to that database (Vercel build runs `npm run db:migrate` when `DATABASE_URL` is set).
 5. Deploy. Auth stays off.
 
-Without `XAI_API_KEY`, the prepared cases still work; custom briefs will show that AI is unavailable. Without `DATABASE_URL`, share links will not persist in production.
+Without any model key, the prepared cases still work. Without `DATABASE_URL`, share links will not persist in production.
 
 ## Product language (use this, not “AI wrapper”)
 

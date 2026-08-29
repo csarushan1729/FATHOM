@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { recompute } from "./metrics";
+import { isProviderId, PROVIDERS, sanitizeKey, type ProviderId } from "./providers";
 import type { Analysis, ClaimEdge, ClaimNode, NodeKind, NodeStatus, StressResult, WhatIfResult } from "./types";
 
 const KINDS: NodeKind[] = ["goal", "assumption", "constraint", "dependency", "risk"];
@@ -9,6 +10,8 @@ type DecomposeOk = { ok: true; analysis: Analysis };
 type StressOk = { ok: true; result: StressResult };
 type WhatIfOk = { ok: true; result: WhatIfResult };
 type Fail = { ok: false; error: string };
+
+export type LlmInput = { provider?: string; apiKey?: string };
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_CALLS = 40;
@@ -104,21 +107,46 @@ function parseAnalysis(raw: unknown): Analysis {
   });
 }
 
-async function grokJson(system: string, user: string, maxTokens: number): Promise<unknown> {
-  const apiKey = process.env.XAI_API_KEY;
-  if (!apiKey) throw new Error("AI is not available in this environment");
+function resolveEndpoint(input: LlmInput): { apiKey: string; baseUrl: string; model: string; label: string } {
+  const userKey = sanitizeKey(input.apiKey);
+  if (userKey) {
+    const id: ProviderId = isProviderId(input.provider) ? input.provider : "groq";
+    const p = PROVIDERS[id];
+    return { apiKey: userKey, baseUrl: p.baseUrl, model: p.model, label: p.label };
+  }
+  const hosted = process.env.XAI_API_KEY?.trim();
+  if (hosted) {
+    return {
+      apiKey: hosted,
+      baseUrl: PROVIDERS.xai.baseUrl,
+      model: PROVIDERS.xai.model,
+      label: PROVIDERS.xai.label,
+    };
+  }
+  throw new Error(
+    "No model key. Open a prepared case (no key needed), or paste a free Groq key under Your model.",
+  );
+}
+
+async function completeJson(system: string, user: string, maxTokens: number, input: LlmInput): Promise<unknown> {
+  const { apiKey, baseUrl, model, label } = resolveEndpoint(input);
 
   const limited = rateLimit();
   if (limited) throw new Error(limited);
 
-  const res = await fetch("https://api.x.ai/v1/chat/completions", {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${apiKey}`,
+  };
+  if (baseUrl.includes("openrouter.ai")) {
+    headers["X-Title"] = "Fathom";
+  }
+
+  const res = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
+    headers,
     body: JSON.stringify({
-      model: "grok-4.5",
+      model,
       temperature: 0.3,
       max_tokens: maxTokens,
       response_format: { type: "json_object" },
@@ -129,8 +157,14 @@ async function grokJson(system: string, user: string, maxTokens: number): Promis
     }),
   });
 
+  if (res.status === 401 || res.status === 403) {
+    throw new Error(`That ${label} key was rejected. Check the provider and paste the key again.`);
+  }
+  if (res.status === 429) {
+    throw new Error(`${label} rate-limited this key. Wait a minute, or open a prepared case.`);
+  }
   if (!res.ok) {
-    throw new Error(`xAI API error ${res.status}`);
+    throw new Error(`${label} returned ${res.status}. Try Groq, or open a prepared case.`);
   }
   const body = (await res.json()) as {
     choices?: { message?: { content?: string } }[];
@@ -178,13 +212,21 @@ Rules:
 - Confidence is epistemic, not rhetorical. Untested popular ideas get low confidence.
 - No markdown. No extra keys.`;
 
+function llmFrom(data: LlmInput): LlmInput {
+  return { provider: data.provider, apiKey: data.apiKey };
+}
+
+export const aiStatus = createServerFn({ method: "GET" }).handler(async () => ({
+  hosted: Boolean(process.env.XAI_API_KEY?.trim()),
+}));
+
 export const decomposeBrief = createServerFn({ method: "POST" })
-  .validator((input: { brief: string }) => input)
+  .validator((input: { brief: string } & LlmInput) => input)
   .handler(async ({ data }): Promise<DecomposeOk | Fail> => {
     const brief = (data.brief ?? "").trim().slice(0, 6000);
     if (brief.length < 40) return { ok: false, error: "Give Fathom a real brief — a plan, an architecture, or an incident." };
     try {
-      const raw = await grokJson(DECOMPOSE_SYS, brief, 3500);
+      const raw = await completeJson(DECOMPOSE_SYS, brief, 3500, llmFrom(data));
       return { ok: true, analysis: parseAnalysis(raw) };
     } catch (err) {
       const message = err instanceof Error ? err.message : "Analysis failed";
@@ -206,7 +248,7 @@ Return JSON:
 Yield if a competent skeptic would not ship on this claim. Hold only if the brief actually supports it.`;
 
 export const stressNode = createServerFn({ method: "POST" })
-  .validator((input: { brief: string; analysis: Analysis; nodeId: string }) => input)
+  .validator((input: { brief: string; analysis: Analysis; nodeId: string } & LlmInput) => input)
   .handler(async ({ data }): Promise<StressOk | Fail> => {
     const node = data.analysis.nodes.find((n) => n.id === data.nodeId);
     if (!node) return { ok: false, error: "No such claim." };
@@ -230,7 +272,7 @@ export const stressNode = createServerFn({ method: "POST" })
       0,
     );
     try {
-      const raw = (await grokJson(STRESS_SYS, payload, 1200)) as Record<string, unknown>;
+      const raw = (await completeJson(STRESS_SYS, payload, 1200, llmFrom(data))) as Record<string, unknown>;
       const status = raw.status === "holding" ? "holding" : "yielded";
       const result: StressResult = {
         nodeId: node.id,
@@ -260,7 +302,7 @@ Return JSON:
 Be conservative: only collapse nodes that structurally require the flipped claim.`;
 
 export const whatIfNode = createServerFn({ method: "POST" })
-  .validator((input: { analysis: Analysis; nodeId: string }) => input)
+  .validator((input: { analysis: Analysis; nodeId: string } & LlmInput) => input)
   .handler(async ({ data }): Promise<WhatIfOk | Fail> => {
     const node = data.analysis.nodes.find((n) => n.id === data.nodeId);
     if (!node) return { ok: false, error: "No such claim." };
@@ -276,7 +318,7 @@ export const whatIfNode = createServerFn({ method: "POST" })
       keystoneId: data.analysis.keystoneId,
     });
     try {
-      const raw = (await grokJson(WHATIF_SYS, payload, 1200)) as Record<string, unknown>;
+      const raw = (await completeJson(WHATIF_SYS, payload, 1200, llmFrom(data))) as Record<string, unknown>;
       const collapsedIds = asStrArr(raw.collapsedIds);
       if (!collapsedIds.includes(node.id)) collapsedIds.unshift(node.id);
       const survivingIds = asStrArr(raw.survivingIds);
