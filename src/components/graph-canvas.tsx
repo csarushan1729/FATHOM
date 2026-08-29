@@ -94,6 +94,11 @@ export function GraphCanvas({
       onWheel={onWheel}
     >
       <div className="pointer-events-none absolute inset-0 grid-paper opacity-60" />
+      {!compact && (
+        <p className="pointer-events-none absolute bottom-3 left-4 z-10 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
+          Conf = support in the brief · bar = blast · line weight follows conf
+        </p>
+      )}
       <svg
         className="absolute left-0 top-0 overflow-visible"
         width={svgW}
@@ -112,6 +117,7 @@ export function GraphCanvas({
           {analysis.edges.map((e) => {
             const a = laidById.get(e.from);
             const b = laidById.get(e.to);
+            const fromNode = byId.get(e.from);
             if (!a || !b) return null;
             const hot =
               selectedId === e.from ||
@@ -119,18 +125,21 @@ export function GraphCanvas({
               cascadeIds.includes(e.from) ||
               cascadeIds.includes(e.to);
             const threaten = e.relation === "threatens";
+            const conf = fromNode?.confidence ?? 0.4;
+            const width = 0.7 + conf * 2.6;
+            const opacity = hot ? 1 : 0.22 + conf * 0.7;
             return (
               <path
                 key={e.id}
                 d={edgePath(a, b)}
                 fill="none"
                 className={cn(
-                  threaten ? "stroke-yield/50" : "stroke-border-strong",
+                  threaten ? "stroke-yield/70" : "stroke-border-strong",
                   hot && (threaten ? "stroke-yield" : "stroke-accent"),
                 )}
-                strokeWidth={hot ? 1.8 : 1.1}
-                strokeDasharray={threaten ? "4 4" : e.relation === "supports" ? "0" : "0"}
-                opacity={hot ? 1 : 0.7}
+                strokeWidth={hot ? Math.max(width, 1.8) : width}
+                strokeDasharray={threaten ? "4 4" : undefined}
+                opacity={opacity}
               />
             );
           })}
@@ -198,13 +207,22 @@ function NodeCard({
         <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
           {keystone ? "Keystone" : KIND_LABEL[node.kind]}
         </span>
-        <span className="font-mono text-[10px] tabular-nums text-muted">{formatPct(node.confidence)}</span>
+        <span
+          className="font-mono text-[10px] tabular-nums text-muted"
+          title="Confidence: how well the brief actually supports this claim (not how important it is)"
+        >
+          {formatPct(node.confidence)}
+          <span className="ml-1 text-[8px] uppercase tracking-[0.12em] text-faint">conf</span>
+        </span>
       </div>
       <p className={cn("mt-1 line-clamp-2 text-[13px] font-medium leading-snug text-fg", compact && "line-clamp-2")}>
         {node.title}
       </p>
       <div className="mt-auto flex w-full items-center gap-2 pt-1.5">
-        <div className="h-0.5 flex-1 overflow-hidden rounded-full bg-raised">
+        <div
+          className="h-0.5 flex-1 overflow-hidden rounded-full bg-raised"
+          title={`Blast radius ${formatPct(node.blastRadius)}: how much of the plan dies if this is wrong`}
+        >
           <div
             className={cn("h-full rounded-full", yielded ? "bg-yield" : keystone ? "bg-accent" : "bg-muted")}
             style={{ width: `${Math.round(node.blastRadius * 100)}%` }}
