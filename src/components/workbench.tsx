@@ -3,14 +3,21 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { LoaderCircle, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { GraphCanvas } from "@/components/graph-canvas";
+import { KeyPanel } from "@/components/key-panel";
 import { NodeInspector } from "@/components/node-inspector";
 import { KeystoneMark } from "@/components/site-nav";
 import { StructuralStack } from "@/components/structural-stack";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { decomposeBrief, saveTrace, stressNode, whatIfNode } from "@/lib/fathom/api";
+import { aiStatus, decomposeBrief, saveTrace, stressNode, whatIfNode } from "@/lib/fathom/api";
 import { keystoneOf, recompute, formatPct } from "@/lib/fathom/metrics";
+import {
+  DEFAULT_PROVIDER,
+  isProviderId,
+  STORAGE_KEY,
+  type LlmCreds,
+} from "@/lib/fathom/providers";
 import { SCENARIOS, scenarioById } from "@/lib/fathom/scenarios";
 import type { Analysis } from "@/lib/fathom/types";
 import { cn } from "@/lib/utils";
@@ -22,6 +29,8 @@ const STAGES = [
   "Scoring blast radius",
   "Naming the keystone",
 ];
+
+const EMPTY_CREDS: LlmCreds = { provider: DEFAULT_PROVIDER, apiKey: "" };
 
 interface WorkbenchProps {
   initialScenarioId?: string | null;
@@ -51,6 +60,34 @@ export function Workbench({
   );
   const [briefOpen, setBriefOpen] = useState(!initialAnalysis);
   const [shareSlug, setShareSlug] = useState<string | null>(shareId);
+  const [creds, setCreds] = useState<LlmCreds>(EMPTY_CREDS);
+  const [hosted, setHosted] = useState(false);
+  const [credsReady, setCredsReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { provider?: unknown; apiKey?: unknown };
+        setCreds({
+          provider: isProviderId(parsed.provider) ? parsed.provider : DEFAULT_PROVIDER,
+          apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey : "",
+        });
+      }
+    } catch {
+      /* ignore */
+    }
+    setCredsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!credsReady) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(creds));
+  }, [creds, credsReady]);
+
+  useEffect(() => {
+    void aiStatus().then((s) => setHosted(s.hosted)).catch(() => setHosted(false));
+  }, []);
 
   useEffect(() => {
     if (busy !== "decompose") return;
@@ -66,6 +103,7 @@ export function Workbench({
     [analysis, selectedId],
   );
   const keystone = analysis ? keystoneOf(analysis) : undefined;
+  const llm = { provider: creds.provider, apiKey: creds.apiKey.trim() };
 
   function loadScenario(id: string) {
     const s = scenarioById(id);
@@ -105,7 +143,7 @@ export function Workbench({
     setError(null);
     setNote(null);
     setCascadeIds([]);
-    const res = await decomposeBrief({ data: { brief } });
+    const res = await decomposeBrief({ data: { brief, ...llm } });
     setBusy("idle");
     if (!res.ok) {
       setError(res.error);
@@ -122,7 +160,7 @@ export function Workbench({
     if (!analysis || !selected) return;
     setBusy("stress");
     setError(null);
-    const res = await stressNode({ data: { brief, analysis, nodeId: selected.id } });
+    const res = await stressNode({ data: { brief, analysis, nodeId: selected.id, ...llm } });
     setBusy("idle");
     if (!res.ok) {
       setError(res.error);
@@ -152,7 +190,7 @@ export function Workbench({
     if (!analysis || !selected) return;
     setBusy("whatif");
     setError(null);
-    const res = await whatIfNode({ data: { analysis, nodeId: selected.id } });
+    const res = await whatIfNode({ data: { analysis, nodeId: selected.id, ...llm } });
     setBusy("idle");
     if (!res.ok) {
       setError(res.error);
@@ -248,6 +286,9 @@ export function Workbench({
             onRun={() => void runDecompose()}
             busy={busy === "decompose"}
             error={error}
+            creds={creds}
+            onCreds={setCreds}
+            hosted={hosted}
           />
         </aside>
 
@@ -275,6 +316,9 @@ export function Workbench({
                     onRun={() => void runDecompose()}
                     busy={busy === "decompose"}
                     error={error}
+                    creds={creds}
+                    onCreds={setCreds}
+                    hosted={hosted}
                   />
                 ) : mobileTab === "inspect" ? (
                   <NodeInspector
@@ -319,6 +363,9 @@ export function Workbench({
               setBrief={setBrief}
               onRun={() => void runDecompose()}
               error={error}
+              creds={creds}
+              onCreds={setCreds}
+              hosted={hosted}
             />
           )}
           {note && analysis && (
@@ -375,6 +422,9 @@ function BriefPanel({
   onRun,
   busy,
   error,
+  creds,
+  onCreds,
+  hosted,
 }: {
   brief: string;
   setBrief: (v: string) => void;
@@ -383,9 +433,12 @@ function BriefPanel({
   onRun: () => void;
   busy: boolean;
   error: string | null;
+  creds: LlmCreds;
+  onCreds: (c: LlmCreds) => void;
+  hosted: boolean;
 }) {
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col overflow-y-auto">
       <div className="px-4 pt-4">
         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-faint">Prepared cases</p>
         <div className="mt-2 flex flex-col gap-1">
@@ -407,11 +460,14 @@ function BriefPanel({
       <div className="mt-4 flex min-h-0 flex-1 flex-col px-4 pb-4">
         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-faint">Or paste a brief</p>
         <Textarea
-          className="mt-2 min-h-40 flex-1"
+          className="mt-2 min-h-32 flex-1"
           value={brief}
           onChange={(e) => setBrief(e.target.value)}
           placeholder="A design, an incident writeup, an AI-generated plan. Do not paste secrets."
         />
+        <div className="mt-4">
+          <KeyPanel creds={creds} onChange={onCreds} hosted={hosted} />
+        </div>
         {error && <p className="mt-2 text-sm text-yield">{error}</p>}
         <Button className="mt-3 w-full" onClick={onRun} disabled={busy}>
           {busy ? <LoaderCircle className="size-4 animate-spin" /> : null}
@@ -430,6 +486,9 @@ function EmptyLab({
   setBrief,
   onRun,
   error,
+  creds,
+  onCreds,
+  hosted,
 }: {
   busy: boolean;
   stage: number;
@@ -438,6 +497,9 @@ function EmptyLab({
   setBrief: (v: string) => void;
   onRun: () => void;
   error: string | null;
+  creds: LlmCreds;
+  onCreds: (c: LlmCreds) => void;
+  hosted: boolean;
 }) {
   return (
     <div className="relative flex flex-1 flex-col overflow-y-auto">
@@ -456,7 +518,7 @@ function EmptyLab({
             <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-faint">Lab</p>
             <h1 className="mt-2 font-display text-4xl leading-tight text-fg">Open a case, or paste a brief.</h1>
             <p className="mt-3 text-sm text-muted">
-              Prepared cases run instantly. A custom brief is decomposed live.
+              Prepared cases run instantly, with no key. A custom brief uses your model key — Groq is free.
             </p>
             <ul className="mt-8 space-y-2">
               {SCENARIOS.map((s) => (
@@ -479,11 +541,14 @@ function EmptyLab({
           <div className="lg:pt-16">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-faint">Or paste a brief</p>
             <Textarea
-              className="mt-2 min-h-48"
+              className="mt-2 min-h-40"
               value={brief}
               onChange={(e) => setBrief(e.target.value)}
               placeholder="A design, an incident writeup, an AI-generated plan. Do not paste secrets."
             />
+            <div className="mt-4">
+              <KeyPanel creds={creds} onChange={onCreds} hosted={hosted} />
+            </div>
             {error && <p className="mt-2 text-sm text-yield">{error}</p>}
             <Button className="mt-3 w-full" onClick={onRun}>
               Decompose
