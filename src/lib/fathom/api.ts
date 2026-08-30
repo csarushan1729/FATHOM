@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { recompute } from "./metrics";
-import { isProviderId, PROVIDERS, sanitizeKey, type ProviderId } from "./providers";
+import { isProviderId, keyMismatch, PROVIDERS, sanitizeKey, type ProviderId } from "./providers";
 import type { Analysis, ClaimEdge, ClaimNode, NodeKind, NodeStatus, StressResult, WhatIfResult } from "./types";
 
 const KINDS: NodeKind[] = ["goal", "assumption", "constraint", "dependency", "risk"];
@@ -107,12 +107,35 @@ function parseAnalysis(raw: unknown): Analysis {
   });
 }
 
-function resolveEndpoint(input: LlmInput): { apiKey: string; baseUrl: string; model: string; label: string } {
+function resolveEndpoint(input: LlmInput): {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+  models: string[];
+  label: string;
+  provider: ProviderId;
+} {
   const userKey = sanitizeKey(input.apiKey);
   if (userKey) {
     const id: ProviderId = isProviderId(input.provider) ? input.provider : "groq";
+    const mismatch = keyMismatch(id, userKey);
+    if (mismatch) throw new Error(mismatch);
     const p = PROVIDERS[id];
-    return { apiKey: userKey, baseUrl: p.baseUrl, model: p.model, label: p.label };
+    const models = p.models?.length ? p.models : [p.model];
+    return { apiKey: userKey, baseUrl: p.baseUrl, model: models[0], models, label: p.label, provider: id };
+  }
+  const groqHosted = process.env.GROQ_API_KEY?.trim();
+  if (groqHosted) {
+    const p = PROVIDERS.groq;
+    const models = p.models?.length ? p.models : [p.model];
+    return {
+      apiKey: groqHosted,
+      baseUrl: p.baseUrl,
+      model: models[0],
+      models,
+      label: p.label,
+      provider: "groq",
+    };
   }
   const hosted = process.env.XAI_API_KEY?.trim();
   if (hosted) {
@@ -120,16 +143,30 @@ function resolveEndpoint(input: LlmInput): { apiKey: string; baseUrl: string; mo
       apiKey: hosted,
       baseUrl: PROVIDERS.xai.baseUrl,
       model: PROVIDERS.xai.model,
+      models: [PROVIDERS.xai.model],
       label: PROVIDERS.xai.label,
+      provider: "xai",
     };
   }
   throw new Error(
-    "No model key. Open a prepared case (no key needed), or paste a free Groq key under Your model.",
+    "No model key. Open a prepared case (no key needed), or paste a free Groq key (starts with gsk_) under Your model.",
   );
 }
 
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const raw = await res.text();
+    const json = JSON.parse(raw) as { error?: { message?: string }; message?: string };
+    const msg = json.error?.message ?? json.message ?? raw;
+    if (typeof msg === "string" && msg.trim()) return msg.replace(/\s+/g, " ").slice(0, 220);
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
+
 async function completeJson(system: string, user: string, maxTokens: number, input: LlmInput): Promise<unknown> {
-  const { apiKey, baseUrl, model, label } = resolveEndpoint(input);
+  const { apiKey, baseUrl, models, label } = resolveEndpoint(input);
 
   const limited = rateLimit();
   if (limited) throw new Error(limited);
@@ -142,38 +179,57 @@ async function completeJson(system: string, user: string, maxTokens: number, inp
     headers["X-Title"] = "Fathom";
   }
 
-  const res = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model,
-      temperature: 0.3,
-      max_tokens: maxTokens,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    }),
-  });
+  const prompt = `${system}\n\nRespond with a JSON object only.`;
+  let lastStatus = 0;
+  let lastDetail = "";
 
-  if (res.status === 401 || res.status === 403) {
-    throw new Error(`That ${label} key was rejected. Check the provider and paste the key again.`);
+  for (const model of models) {
+    const res = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model,
+        temperature: 0.3,
+        max_tokens: maxTokens,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: prompt },
+          { role: "user", content: user },
+        ],
+      }),
+    });
+
+    lastStatus = res.status;
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`That ${label} key was rejected. Groq keys start with gsk_ and come from console.groq.com/keys — not from xAI/Grok.`);
+    }
+    if (res.status === 429) {
+      throw new Error(`${label} rate-limited this key. Wait a minute, or open a prepared case.`);
+    }
+    if (res.status === 404) {
+      lastDetail = await errorDetail(res);
+      continue;
+    }
+    if (!res.ok) {
+      const detail = await errorDetail(res);
+      throw new Error(detail ? `${label}: ${detail}` : `${label} returned ${res.status}. Open a prepared case, or try Groq with a gsk_ key.`);
+    }
+
+    const body = (await res.json()) as {
+      choices?: { message?: { content?: string } }[];
+    };
+    const text = body.choices?.[0]?.message?.content ?? "";
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start < 0 || end <= start) throw new Error("The model did not return a structure.");
+    return JSON.parse(text.slice(start, end + 1));
   }
-  if (res.status === 429) {
-    throw new Error(`${label} rate-limited this key. Wait a minute, or open a prepared case.`);
-  }
-  if (!res.ok) {
-    throw new Error(`${label} returned ${res.status}. Try Groq, or open a prepared case.`);
-  }
-  const body = (await res.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  const text = body.choices?.[0]?.message?.content ?? "";
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("The model did not return a structure.");
-  return JSON.parse(text.slice(start, end + 1));
+
+  throw new Error(
+    lastDetail
+      ? `${label}: ${lastDetail}`
+      : `${label} returned ${lastStatus}. Use a Groq key (gsk_), not a Grok/xAI key.`,
+  );
 }
 
 const DECOMPOSE_SYS = `You are a staff engineer performing structural analysis of a plan, architecture, or incident.
@@ -217,7 +273,7 @@ function llmFrom(data: LlmInput): LlmInput {
 }
 
 export const aiStatus = createServerFn({ method: "GET" }).handler(async () => ({
-  hosted: Boolean(process.env.XAI_API_KEY?.trim()),
+  hosted: Boolean(process.env.GROQ_API_KEY?.trim() || process.env.XAI_API_KEY?.trim()),
 }));
 
 export const decomposeBrief = createServerFn({ method: "POST" })

@@ -17,7 +17,9 @@ export function KeyPanel({
       <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-faint">Your model</p>
       <p className="text-xs leading-relaxed text-muted">
         Prepared cases need no key. Custom decompose, stress test, and what-if use a key in this browser — never saved on the server.
-        {hosted ? " A hosted key is also available if you leave this blank." : " Groq is free and does not need a card."}
+        {hosted
+          ? " A hosted key is on. You can leave this blank and still decompose."
+          : " Groq is free and does not need a card. Keys start with gsk_."}
       </p>
       <label className="block">
         <span className="sr-only">Provider</span>
@@ -41,7 +43,7 @@ export function KeyPanel({
         type="password"
         autoComplete="off"
         spellCheck={false}
-        placeholder={`${provider.label} API key`}
+        placeholder={creds.provider === "groq" ? "gsk_…  (Groq, not Grok)" : `${provider.label} API key`}
         value={creds.apiKey}
         onChange={(e) => onChange({ ...creds, apiKey: e.target.value })}
       />

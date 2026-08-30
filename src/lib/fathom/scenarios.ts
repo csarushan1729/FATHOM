@@ -7,6 +7,8 @@ const rag: Scenario = {
   kicker: "AI product architecture",
   domain: "Retrieval",
   minutes: "4 min",
+  knownLoad:
+    "Anyone who has shipped retrieval already knows: if kNN misses, citations are theater. Fathom named that stone — not the chat UI.",
   brief: `We're building an internal Q&A product for a 2,000-person company. Pitch: "ChatGPT over your docs."
 
 Plan:
@@ -189,6 +191,8 @@ const agent: Scenario = {
   kicker: "Tool-using agent",
   domain: "Agents",
   minutes: "5 min",
+  knownLoad:
+    "The booking agent dies if tool calls are not idempotent. Double-booking is not an edge case — it is what the architecture does under retry. Fathom names that beam.",
   brief: `We're shipping an autonomous travel agent. The demo is gorgeous: a user says "get me to Austin Thursday, under $400, window seat" and the agent searches, compares, and books.
 
 Architecture:
@@ -353,6 +357,8 @@ const incident: Scenario = {
   kicker: "Production incident",
   domain: "Reliability",
   minutes: "3 min",
+  knownLoad:
+    "Double charges after a Stripe retry almost always mean the webhook was not idempotent. Fathom names that — not 'the API was slow.'",
   brief: `PagerDuty, 02:14 UTC. Stripe dashboard shows charges climbing at 2x expected volume. Users tweet that they were billed twice for a single checkout.
 
 What we know:
@@ -505,6 +511,8 @@ const ratelimit: Scenario = {
   kicker: "Systems design",
   domain: "Infrastructure",
   minutes: "4 min",
+  knownLoad:
+    "A million-QPS limiter that fails open is a limiter in name only. The keystone is fail-open under Redis loss, not the Lua script.",
   brief: `Design review. We need a global rate limiter in front of an API that will see 1M QPS at peak, ~40k distinct API keys, with per-key quotas (some 10 rps, some 2k rps) and a fair-use burst.
 
 Proposed design:
@@ -657,6 +665,8 @@ const finetune: Scenario = {
   kicker: "AI startup plan",
   domain: "Product",
   minutes: "4 min",
+  knownLoad:
+    "'We'll fine-tune later' assumes labeled data you do not have. The keystone is the labels, not the GPU.",
   brief: `Seed deck, YC batch. The product is an AI copilot for SOC 2 evidence collection.
 
 Phase 1 (now): wrap a frontier model in a workflow UI. Prompts + retrieval over the customer's Google Drive. "Look like magic in the demo."

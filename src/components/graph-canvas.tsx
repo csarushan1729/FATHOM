@@ -114,7 +114,7 @@ export function GraphCanvas({
           </pattern>
         </defs>
         <g transform={`translate(${pad}, ${pad})`}>
-          {analysis.edges.map((e) => {
+          {analysis.edges.map((e, i) => {
             const a = laidById.get(e.from);
             const b = laidById.get(e.to);
             const fromNode = byId.get(e.from);
@@ -133,13 +133,16 @@ export function GraphCanvas({
                 key={e.id}
                 d={edgePath(a, b)}
                 fill="none"
+                pathLength={1}
                 className={cn(
+                  !threaten && "edge-draw",
                   threaten ? "stroke-yield/70" : "stroke-border-strong",
                   hot && (threaten ? "stroke-yield" : "stroke-accent"),
                 )}
                 strokeWidth={hot ? Math.max(width, 1.8) : width}
-                strokeDasharray={threaten ? "4 4" : undefined}
+                strokeDasharray={threaten ? "0.08 0.06" : undefined}
                 opacity={opacity}
+                style={{ animationDelay: `${Math.min(i * 70, 500)}ms` }}
               />
             );
           })}
@@ -147,7 +150,7 @@ export function GraphCanvas({
             const node = byId.get(ln.id);
             if (!node) return null;
             return (
-              <foreignObject key={ln.id} x={ln.x} y={ln.y} width={ln.w} height={ln.h}>
+              <foreignObject key={ln.id} x={ln.x} y={ln.y} width={ln.w} height={ln.h} overflow="visible">
                 <NodeCard
                   node={node}
                   selected={selectedId === node.id}
@@ -195,11 +198,11 @@ function NodeCard({
       }}
       style={{ animationDelay: `${delay}ms` }}
       className={cn(
-        "stagger-in flex h-full w-full flex-col items-start rounded-md bg-surface p-2.5 text-left shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150",
+        "node-card stagger-in flex h-full w-full flex-col items-start rounded-md bg-surface p-2.5 text-left shadow-[var(--shadow-border)]",
         selected && "shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-accent)_70%,transparent)]",
-        keystone && !selected && "shadow-[0_0_0_1px_color-mix(in_oklab,var(--color-accent)_40%,transparent)]",
+        keystone && !selected && "keystone-pulse",
         yielded && "bg-raised",
-        cascading && !yielded && "bg-raised",
+        cascading && "cascade-flash",
         veneer && "opacity-55",
       )}
     >

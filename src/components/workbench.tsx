@@ -103,6 +103,7 @@ export function Workbench({
     [analysis, selectedId],
   );
   const keystone = analysis ? keystoneOf(analysis) : undefined;
+  const scenario = scenarioId ? scenarioById(scenarioId) : undefined;
   const llm = { provider: creds.provider, apiKey: creds.apiKey.trim() };
 
   function loadScenario(id: string) {
@@ -340,17 +341,22 @@ export function Workbench({
                 )}
               </div>
               {keystone && (
-                <div className="hidden items-center justify-between gap-4 border-t border-border px-5 py-3 md:flex">
-                  <p className="min-w-0 truncate text-sm text-muted">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-faint">Keystone </span>
-                    {keystone.title}
-                    <span className="text-faint"> — {analysis.verdict}</span>
-                  </p>
-                  <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] tabular-nums text-muted">
-                    <span>Risk {formatPct(analysis.structuralRisk)}</span>
-                    <span>{analysis.nodes.length} claims</span>
-                    {shareSlug && <span className="text-faint">{shareSlug}</span>}
+                <div className="hidden border-t border-border px-5 py-3 md:block">
+                  <div className="flex items-center justify-between gap-4">
+                    <p className="min-w-0 truncate text-sm text-muted">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-faint">Keystone </span>
+                      {keystone.title}
+                      <span className="text-faint"> — {analysis.verdict}</span>
+                    </p>
+                    <div className="flex shrink-0 items-center gap-3 font-mono text-[11px] tabular-nums text-muted">
+                      <span>Risk {formatPct(analysis.structuralRisk)}</span>
+                      <span>{analysis.nodes.length} claims</span>
+                      {shareSlug && <span className="text-faint">{shareSlug}</span>}
+                    </div>
                   </div>
+                  {scenario?.knownLoad && (
+                    <p className="mt-2 max-w-4xl text-xs leading-relaxed text-faint">{scenario.knownLoad}</p>
+                  )}
                 </div>
               )}
             </>
@@ -518,7 +524,7 @@ function EmptyLab({
             <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-faint">Lab</p>
             <h1 className="mt-2 font-display text-4xl leading-tight text-fg">Open a case, or paste a brief.</h1>
             <p className="mt-3 text-sm text-muted">
-              Prepared cases run instantly, with no key. A custom brief uses your model key — Groq is free.
+              Prepared cases need no key — they were written against a failure we already knew. A custom brief uses a model key.
             </p>
             <ul className="mt-8 space-y-2">
               {SCENARIOS.map((s) => (

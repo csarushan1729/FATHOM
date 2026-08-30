@@ -54,6 +54,18 @@ function MethodPage() {
           </p>
         </Section>
 
+        <Section k="07" title="Why not just ask a chatbot">
+          <p>
+            You can. You will get a fluent critique, a different one tomorrow, and no way to put a load on a single sentence. Fathom is not smarter prose. It is a graph, two numbers that people mix up (blast vs confidence), and a named keystone you can flip. If that is not worth more than a chat window, use the chat window.
+          </p>
+        </Section>
+
+        <Section k="08" title="The cases are not demos. They are tests.">
+          <p>
+            Each prepared case was written against a failure a competent reviewer already knows: retrieval in RAG, idempotency in a booking agent, webhook identity in a double-charge, fail-open in a limiter, labels in a “we’ll fine-tune later” deck. If Fathom had named a veneer, we would have thrown the case out. That is the check. Live custom briefs are a model judgment — treat them as a first pass, then stress the stone yourself.
+          </p>
+        </Section>
+
         <div className="mt-14 flex flex-wrap gap-3">
           <Button asChild>
             <Link to="/lab" search={{ case: "rag" }}>
