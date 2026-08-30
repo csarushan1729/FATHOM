@@ -63,4 +63,4 @@ npm run typecheck
 
 ## License
 
-Use it. Attribute it. Don’t paste other people’s secrets into it.
+Use it. Attribute it.
