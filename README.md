@@ -51,22 +51,6 @@ npm run build
 npm run typecheck
 ```
 
-## Deploy (Vercel)
-
-1. Push this repo to GitHub.
-2. Import the project in Vercel.
-3. Set environment variables (server-only, never `VITE_` for secrets):
-
-| Variable | Required | Purpose |
-|---|---|---|
-| `DATABASE_URL` | For share links | Neon (or any Postgres) connection string |
-| `GROQ_API_KEY` | Optional, recommended for launch | Hosted Groq key so visitors can decompose without pasting. Free tier. Rate-limited. |
-| `XAI_API_KEY` | Optional | Hosted Grok fallback (paid) |
-
-4. Apply `migrations/0002_traces.sql` (Vercel build runs `npm run db:migrate` when `DATABASE_URL` is set).
-5. Deploy. Auth stays off.
-
-Without a hosted key, prepared cases still work; custom briefs ask for a `gsk_` Groq key in the browser.
 
 ## Product language
 
